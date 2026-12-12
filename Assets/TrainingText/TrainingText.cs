@@ -1,10 +1,11 @@
-﻿using System;
+﻿using KModkit;
+using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.Linq;
+using System.Text.RegularExpressions;
 using UnityEngine;
 using UnityEngine.UI;
-using KModkit;
-using System.Text.RegularExpressions;
 
 public class TrainingText : MonoBehaviour {
     public KMAudio Audio;
@@ -29,12 +30,9 @@ public class TrainingText : MonoBehaviour {
     private bool moduleSolved = false;
 
     // Solving info
-    private int lastSerialDigit;
-    private int batteryCount;
-    private bool hasSerialPort = false;
     private bool hasEmptyPlate = false;
 
-    private FlavorTextList flavorTexts;
+    private List<FlavorTextObject> flavorTexts = new List<FlavorTextObject>();
     private FlavorTextObject module = new FlavorTextObject();
 
     private bool displayingModuleName = false;
@@ -57,32 +55,20 @@ public class TrainingText : MonoBehaviour {
 
     // Gets information
     private void Start() {
-        // Gets edgework and day of the week
-        lastSerialDigit = Bomb.GetSerialNumberNumbers().Last();
-        batteryCount = Bomb.GetBatteryCount();
-
-        if (Bomb.GetPortCount(Port.Serial) > 0)
-            hasSerialPort = true;
-
-        foreach (object[] plate in Bomb.GetPortPlates()) {
+        // Gets edgework information
+        foreach (object[] plate in Bomb.GetPortPlates())
             if (plate.Length == 0) {
                 hasEmptyPlate = true;
                 break;
             }
-        }
-
 
         // Gets the list of flavor texts and chooses a random text
         flavorTexts = AllFlavorTexts.AddFlavorTexts();
-        module = flavorTexts.getRandomFlavorText();
+        module = flavorTexts.PickRandom();
 
-        // Formats the flavor text for logging
-        string modifiedFlavorText = module.getFlavorText();
-        modifiedFlavorText = modifiedFlavorText.Replace('\n', ' ');
-
-        Debug.LogFormat("[Training Text #{0}] The module selected was {1}.", moduleId, module.getModuleName());
-        Debug.LogFormat("[Training Text #{0}] The flavor text is: {1}", moduleId, modifiedFlavorText);
-        Debug.LogFormat("[Training Text #{0}] The module was released on {1}/{2}/{3}.", moduleId, module.getMonth(), module.getDay(), module.getYear());
+        Debug.LogFormat("[Training Text #{0}] The module selected was {1}.", moduleId, module.GetModuleName());
+        Debug.LogFormat("[Training Text #{0}] The flavor text is: {1}", moduleId, module.GetFlavorText().Replace('\n', ' '));
+        Debug.LogFormat("[Training Text #{0}] The module was released on {1}/{2}/{3}.", moduleId, module.GetMonth(), module.GetDay(), module.GetYear());
 
 
         // Sets a random time on the clock
@@ -91,7 +77,7 @@ public class TrainingText : MonoBehaviour {
         CalculateCorrectTime();
         DisplayCurrentTime();
 
-        FlavorText.text = module.getFlavorText();
+        FlavorText.text = module.GetFlavorText();
     }
 
 
@@ -137,10 +123,10 @@ public class TrainingText : MonoBehaviour {
 
     // Calculates correct time
     private void CalculateCorrectTime() {
-        correctTime += module.getMonth() % 12 * 60;
-        correctTime += module.getDay();
+        correctTime += module.GetMonth() % 12 * 60;
+        correctTime += module.GetDay();
 
-        if (lastSerialDigit % 2 == 0)
+        if (Bomb.GetSerialNumberNumbers().Last() % 2 == 0)
             correctTime += 720;
 
         Debug.LogFormat("[Training Text #{0}] The unmodified time is {1}", moduleId, FormatTime(correctTime));
@@ -149,25 +135,25 @@ public class TrainingText : MonoBehaviour {
         // Modifies the time
         bool rulesApplied = false;
 
-        if (module.getYear() < 2017) {
+        if (module.GetYear() < 2017) {
             correctTime = ModifyTime(correctTime + 45);
             rulesApplied = true;
             Debug.LogFormat("[Training Text #{0}] The module was released before 2017. (+45 minutes)", moduleId);
         }
 
-        if (module.getHasQuotes() == true) {
+        if (module.GetHasQuotes()) {
             correctTime = ModifyTime(correctTime + 20);
             rulesApplied = true;
             Debug.LogFormat("[Training Text #{0}] The module's flavor text has quotation marks. (+20 minutes)", moduleId);
         }
 
-        if (module.getStartsDP() == true) {
+        if (module.GetStartsDP()) {
             correctTime = ModifyTime(correctTime - 30);
             rulesApplied = true;
             Debug.LogFormat("[Training Text #{0}] The module's name starts with a letter between D and P. (-30 minutes)", moduleId);
         }
 
-        if (module.getMonth() == 1) {
+        if (module.GetMonth() == 1) {
             correctTime = ModifyTime(correctTime - 300);
             rulesApplied = true;
             Debug.LogFormat("[Training Text #{0}] The module was released in January. (-5 hours)", moduleId);
@@ -179,43 +165,50 @@ public class TrainingText : MonoBehaviour {
             Debug.LogFormat("[Training Text #{0}] There is another Training Text module on the bomb. (+1 hour)", moduleId);
         }
 
-        if (hasSerialPort == true) {
+        if (Bomb.GetPortCount(Port.Serial) > 0) {
             correctTime = ModifyTime(correctTime + 5);
             rulesApplied = true;
             Debug.LogFormat("[Training Text #{0}] The bomb has a serial port. (+5 minutes)", moduleId);
         }
 
-        if (hasEmptyPlate == true) {
+        if (hasEmptyPlate) {
             correctTime = ModifyTime(correctTime - 90);
             rulesApplied = true;
             Debug.LogFormat("[Training Text #{0}] The bomb has an empty port plate. (-90 minutes)", moduleId);
         }
 
-        if (batteryCount == 0) {
+        if (Bomb.GetBatteryCount() == 0) {
             correctTime = ModifyTime(correctTime - 10);
             rulesApplied = true;
             Debug.LogFormat("[Training Text #{0}] The bomb has no batteries. (-10 minutes)", moduleId);
         }
 
-        if (rulesApplied == false)
+        if (!rulesApplied)
             Debug.LogFormat("[Training Text #{0}] No rules from Step 3 applied.", moduleId);
 
         else
             Debug.LogFormat("[Training Text #{0}] The time after Step 3 is {1}", moduleId, FormatTime(correctTime));
 
         // If the specified module is on the bomb
-        if (Bomb.GetSolvableModuleNames().Contains(module.getModuleName())) {
-            Debug.LogFormat("[Training Text #{0}] The module selected is present on the bomb.", moduleId);
+        for (int i = 0; i < Module.transform.parent.childCount; i++) {
+            KMBombModule module = Module.transform.parent.GetChild(i).gameObject.GetComponent<KMBombModule>();
+            if (module == null)
+                continue;
 
-            int correctState = correctTime / 720;
-            int correctHour = correctTime % 720 / 60;
-            int correctMinute = correctTime % 60;
+            if (module.ModuleType == this.module.GetModuleID()) {
+                Debug.LogFormat("[Training Text #{0}] The module selected is present on the bomb.", moduleId);
 
-            correctState = (correctState + 1) % 2;
-            correctHour = (correctHour + 6) % 12;
-            correctMinute = (correctMinute + 30) % 60;
+                int correctState = correctTime / 720;
+                int correctHour = correctTime % 720 / 60;
+                int correctMinute = correctTime % 60;
 
-            correctTime = correctState * 720 + correctHour * 60 + correctMinute;
+                correctState = (correctState + 1) % 2;
+                correctHour = (correctHour + 6) % 12;
+                correctMinute = (correctMinute + 30) % 60;
+
+                correctTime = correctState * 720 + correctHour * 60 + correctMinute;
+                break;
+            }
         }
 
         Debug.LogFormat("[Training Text #{0}] The correct time to submit is {1}", moduleId, FormatTime(correctTime));
@@ -261,7 +254,7 @@ public class TrainingText : MonoBehaviour {
         Audio.PlayGameSoundAtTransform(KMSoundOverride.SoundEffect.ButtonPress, SubmitButton.transform);
         bool correct = false;
 
-        if (moduleSolved == false) {
+        if (!moduleSolved) {
             Debug.LogFormat("[Training Text #{0}] You submitted {1}", moduleId, FormatTime(currentTime));
 
             // If the correct time is within an hour of the real time
@@ -298,11 +291,11 @@ public class TrainingText : MonoBehaviour {
         }
 
         // Displays the module name on the top screen
-        if (displayingModuleName == false) {
+        if (!displayingModuleName) {
             displayingModuleName = true;
 
-            if (correct == true)
-                AnswerText.text = module.getModuleName();
+            if (correct)
+                AnswerText.text = module.GetModuleName();
 
             else
                 StartCoroutine(ModuleNameFlash());
@@ -314,22 +307,22 @@ public class TrainingText : MonoBehaviour {
         yield return new WaitForSeconds(0.6f);
         Audio.PlaySoundAtTransform("TrainingText_TextShow", transform);
         yield return new WaitForSeconds(0.04f);
-        AnswerText.text = module.getModuleName();
+        AnswerText.text = module.GetModuleName();
         yield return new WaitForSeconds(0.25f);
         AnswerText.text = "";
         yield return new WaitForSeconds(0.15f);
-        AnswerText.text = module.getModuleName();
+        AnswerText.text = module.GetModuleName();
         yield return new WaitForSeconds(0.25f);
         AnswerText.text = "";
         yield return new WaitForSeconds(0.15f);
-        AnswerText.text = module.getModuleName();
+        AnswerText.text = module.GetModuleName();
     }
 
     // Time button pressed
     private void TimeButtonPressed(int i) {
         TimeButtons[i].AddInteractionPunch(0.25f);
         Audio.PlayGameSoundAtTransform(KMSoundOverride.SoundEffect.BigButtonPress, TimeButtons[i].transform);
-        if (moduleSolved == false) {
+        if (!moduleSolved) {
             /* 0 = Hour Up
              * 1 = Hour Down
              * 2 = Minute Up
@@ -337,10 +330,10 @@ public class TrainingText : MonoBehaviour {
              */
 
             switch (i) {
-            case 0: currentTime = ModifyTime(currentTime + 60); break;
-            case 1: currentTime = ModifyTime(currentTime - 60); break;
-            case 2: currentTime = ModifyTime(currentTime + 1); break;
-            case 3: currentTime = ModifyTime(currentTime - 1); break;
+                case 0: currentTime = ModifyTime(currentTime + 60); break;
+                case 1: currentTime = ModifyTime(currentTime - 60); break;
+                case 2: currentTime = ModifyTime(currentTime + 1); break;
+                case 3: currentTime = ModifyTime(currentTime - 1); break;
             }
 
             DisplayCurrentTime();

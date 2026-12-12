@@ -1,13 +1,8 @@
-﻿using System;
-using System.Collections;
-using System.Collections.Generic;
-using System.Linq;
-using UnityEngine;
-using UnityEngine.UI;
-using KModkit;
+﻿using System.Linq;
 
 public class FlavorTextObject {
     private string moduleName;
+    private string moduleID;
     private int year;
     private int month;
     private int day;
@@ -20,14 +15,16 @@ public class FlavorTextObject {
 
     public FlavorTextObject() {
         moduleName = "Wires";
+        moduleID = "Wires";
         year = 2015;
         month = 10;
         day = 8;
         flavorText = "Cut all the things. No, wait, cut only what is needed.";
     }
 
-    public FlavorTextObject(string moduleName, int year, int month, int day, string flavorText) {
+    public FlavorTextObject(string moduleName, string moduleID, int year, int month, int day, string flavorText) {
         this.moduleName = moduleName;
+        this.moduleID = moduleID;
         this.year = year;
         this.month = month;
         this.day = day;
@@ -36,49 +33,52 @@ public class FlavorTextObject {
         if (flavorText.Contains("\""))
             hasQuotes = true;
 
-        startsDP = checkStartsDP(this.moduleName);
+        startsDP = CheckStartsDP(this.moduleName);
     }
 
 
-    public string getModuleName() {
+    public string GetModuleName() {
         return moduleName;
     }
 
-    public int getYear() {
+    public string GetModuleID() {
+        return moduleID;
+    }
+
+    public int GetYear() {
         return year;
     }
 
-    public int getMonth() {
+    public int GetMonth() {
         return month;
     }
 
-    public int getDay() {
+    public int GetDay() {
         return day;
     }
 
-    public string getFlavorText() {
+    public string GetFlavorText() {
         return flavorText;
     }
 
-    public bool getHasQuotes() {
+    public bool GetHasQuotes() {
         return hasQuotes;
     }
 
-    public bool getStartsDP() {
+    public bool GetStartsDP() {
         return startsDP;
     }
 
 
-    // Determines if the module name starts with D-p
-    public bool checkStartsDP(string txt) {
+    // Determines if the module name starts with D-P
+    private bool CheckStartsDP(string txt) {
         // Removes the word "needy"
         if (txt.Length > 6 && txt.Substring(0, 6) == "Needy ")
             txt = txt.Substring(6, txt.Length - 6);
 
-        for (int i = 0; i < validLetters.Length; i++) {
-            if (txt.First() == validLetters[i])
+        foreach (char letter in validLetters)
+            if (txt.First() == letter)
                 return true;
-        }
 
         return false;
     }
